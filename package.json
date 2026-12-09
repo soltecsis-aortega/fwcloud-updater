@@ -17,9 +17,8 @@
     "prebuild": "rm -rf dist",
     "build": "nest build",
     "format": "prettier --check \"{src,app,lib,test,config}/**/*.ts\"",
-    "format:check": "npm run format && npm run format:ci",
-    "format:ci": "prettier --check \"scripts/**/*.cjs\"",
-    "format:fix": "prettier --write \"{src,app,lib,test,config}/**/*.ts\" \"scripts/**/*.cjs\"",
+    "format:check": "npm run format",
+    "format:fix": "prettier --write \"{src,app,lib,test,config}/**/*.ts\"",
     "start": "npm run stop; npm run start:prod",
     "start:dev": "nest start",
     "start:watch": "nest start --watch",
@@ -28,17 +27,11 @@
     "start:bg": "npm start &",
     "stop": "if [ -f \".pid\" ]; then PID=$(cat .pid); EXISTS=`ps axw | awk '{print $1}' | grep \"^${PID}$\"`; if [ \"$EXISTS\" ]; then kill $PID; fi; fi",
     "lint": "eslint \"{src,app,lib,test,config}/**/*.ts\"",
-    "lint:check": "npm run lint && npm run lint:ci",
-    "lint:ci": "eslint --config scripts/eslint.config.cjs \"scripts/**/*.cjs\"",
+    "lint:check": "npm run lint",
     "lint:fix": "npm run lint -- --fix",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "pretest:ci": "node scripts/prepare-ci-reports.cjs",
-    "test:ci": "jest --ci --reporters=default --reporters=jest-junit --json --outputFile=reports/tests/results.json",
-    "test:coverage:ci": "npm run test:ci -- --coverage --coverageReporters=lcov --coverageReporters=json-summary --coverageReporters=html --coverageReporters=text-summary",
-    "ci:reports": "node scripts/ci-reports.cjs",
-    "test:ci-tools": "node --test scripts/*.test.cjs",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "update": "npm run stop && git checkout -- package-lock.json && git pull && npm install && git checkout -- package-lock.json && npm run build",
@@ -73,9 +66,7 @@
     "eslint-plugin-prettier": "5.5.5",
     "globals": "17.4.0",
     "jest": "30.5.2",
-    "jest-junit": "17.0.0",
     "prettier": "3.8.2",
-    "saxes": "6.0.0",
     "ts-jest": "29.4.9",
     "typescript": "6.0.2"
   },
@@ -125,10 +116,5 @@
     ],
     "coverageDirectory": "reports/coverage",
     "testEnvironment": "node"
-  },
-  "jest-junit": {
-    "outputDirectory": "reports/tests",
-    "outputName": "junit.xml",
-    "reportTestSuiteErrors": "true"
   }
 }
