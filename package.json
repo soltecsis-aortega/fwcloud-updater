@@ -32,7 +32,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
-    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
+    "test:debug": "node --inspect-brk node_modules/jest/bin/jest.js --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "update": "npm run stop && git checkout -- package-lock.json && git pull && npm install && git checkout -- package-lock.json && npm run build",
     "update-cert": "bin/update-cert.sh updater",
@@ -55,6 +55,8 @@
     "@eslint/js": "10.0.1",
     "@nestjs/cli": "12.0.15",
     "@nestjs/testing": "12.6.3",
+    "@swc/core": "1.16.30",
+    "@swc/jest": "0.2.39",
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
     "@types/node": "26.6.11",
@@ -73,18 +75,18 @@
   "overrides": {
     "body-parser": "2.4.0",
     "brace-expansion": "5.1.4",
-    "cross-spawn": "8.0.0",
+    "cross-spawn": "7.1.2",
     "deepmerge": "4.3.1",
     "fast-uri": "4.2.4",
     "follow-redirects": "1.16.3",
     "glob":  "15.0.3",
     "handlebars": "4.7.10",
-    "js-yaml": "5.5.1",
+    "js-yaml": "5.6.0",
     "lodash": "4.18.1",
     "minimatch": "11.0.12",
     "multer": "2.5.0",
     "proxy-addr": "2.0.8",
-    "qs": "6.17.1"
+    "qs": "6.17.2"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -105,8 +107,12 @@
     "modulePathIgnorePatterns": [
       "<rootDir>/test/DATA/"
     ],
+    "transformIgnorePatterns": [
+      "/node_modules/(?!@nestjs/(?:common|config|core|platform-express|testing)/)"
+    ],
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.ts$": "ts-jest",
+      "^.+\\.js$": "@swc/jest"
     },
     "collectCoverageFrom": [
       "src/**/*.{ts,js}",

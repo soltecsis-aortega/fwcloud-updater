@@ -7,7 +7,11 @@
     "^src/(.*)$": "<rootDir>/../src/$1"
   },
   "modulePathIgnorePatterns": ["<rootDir>/DATA/"],
+  "transformIgnorePatterns": [
+    "/node_modules/(?!@nestjs/(?:common|config|core|platform-express|testing)/)"
+  ],
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
+    "^.+\\.ts$": "ts-jest",
+    "^.+\\.js$": "@swc/jest"
   }
 }
