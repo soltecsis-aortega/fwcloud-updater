@@ -38,12 +38,37 @@ jobs:
           actual=$("$RUNNER_TEMP/gitleaks" version)
           test "${actual#v}" = "$version"
 
-      - name: Scan complete Git history for secrets
+      - name: Scan PR or push commits for secrets
+        env:
+          SCAN_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SCAN_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.after }}
         run: |
           if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" != false ]; then
             echo '::error::Gitleaks requires a full Git checkout.'
             exit 1
           fi
+
+          sha_pattern='^([a-f0-9]{40}|[a-f0-9]{64})$'
+          if [[ ! $SCAN_BASE_SHA =~ $sha_pattern || ! $SCAN_HEAD_SHA =~ $sha_pattern ]]; then
+            echo '::error::Gitleaks requires valid base and head commit SHAs.'
+            exit 1
+          fi
+          if ! git cat-file -e "${SCAN_HEAD_SHA}^{commit}" 2>/dev/null; then
+            echo '::error::The Gitleaks head commit is unavailable.'
+            exit 1
+          fi
+          if git cat-file -e "${SCAN_BASE_SHA}^{commit}" 2>/dev/null; then
+            scan_revision="${SCAN_BASE_SHA}..${SCAN_HEAD_SHA}"
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            # A new branch or force-push may not have a usable before commit.
+            scan_revision="$SCAN_HEAD_SHA"
+            echo '::notice::Push base unavailable; scanning the history reachable from the pushed commit.'
+          else
+            echo '::error::The Gitleaks pull request base commit is unavailable.'
+            exit 1
+          fi
+          printf 'Scanning Git revisions: %s\n' "$scan_revision"
+
           if ! ignore_entry=$(find . -path './.git' -prune -o -name '.gitleaksignore' -print -quit 2>/dev/null); then
             echo '::error::Could not check for .gitleaksignore entries.'
             exit 1
@@ -58,11 +83,13 @@ jobs:
           trap 'rm -rf -- "$scan_dir"' EXIT
           report="$scan_dir/findings.json"
           log="$scan_dir/scanner.log"
+          # Use the built-in rules rather than configuration from the PR checkout.
+          printf '[extend]\nuseDefault = true\n' > "$scan_dir/gitleaks.toml"
           : > "$scan_dir/empty-ignore"
 
           status=0
-          "$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml \
-            --log-opts='--text --no-textconv --remerge-diff --all HEAD' \
+          "$RUNNER_TEMP/gitleaks" git . --config "$scan_dir/gitleaks.toml" \
+            --log-opts="--text --no-textconv --remerge-diff $scan_revision" \
             --gitleaks-ignore-path "$scan_dir/empty-ignore" --ignore-gitleaks-allow \
             --redact=100 --exit-code 5 --report-format json --report-path "$report" \
             --timeout 300 --log-level error --no-banner --no-color > "$log" 2>&1 || status=$?
@@ -71,17 +98,20 @@ jobs:
             echo '::error::Gitleaks could not complete the scan.'
             exit 1
           fi
-          if ! summary=$(jq -ers '
+          if ! count=$(jq -ers '
             select(length == 1) | .[0] |
             select(type == "array") |
             select(all(.[]; type == "object" and
-              (.RuleID | type == "string" and test("\\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\z")))) |
-            [length, (map(.RuleID) | unique | join(", "))] | @tsv
+              (.RuleID | type == "string" and test("\\A[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\z")) and
+              (.Commit | type == "string" and test("\\A([a-f0-9]{40}|[a-f0-9]{64})\\z")) and
+              (.File | type == "string" and length > 0) and
+              (.StartLine | type == "number" and . >= 1 and floor == .) and
+              (.EndLine | type == "number" and floor == .) and .EndLine >= .StartLine
+            )) | length
           ' "$report" 2>/dev/null); then
             echo '::error::Gitleaks did not produce a valid findings report.'
             exit 1
           fi
-          IFS=$'\t' read -r count rules <<< "$summary"
           case "$status:$count" in
             0:0) echo 'Secret findings: 0' ;;
             0:*|5:0)
@@ -89,8 +119,11 @@ jobs:
               exit 1
               ;;
             5:*)
-              printf 'Secret findings: %s\nRules: %s\n' "$count" "$rules"
-              echo '::error::Gitleaks found secrets in Git history.'
+              printf 'Secret findings: %s\n' "$count"
+              # Escape brackets so paths stay literal in GitHub Actions logs.
+              jq -ac '.[] | {RuleID, Commit, File, StartLine, EndLine}' "$report" |
+                sed 's/\[/\\u005b/g'
+              echo '::error::Gitleaks found secrets in the scanned Git revisions.'
               exit "$status"
               ;;
           esac
