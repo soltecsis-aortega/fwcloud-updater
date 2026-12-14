@@ -6,14 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- SonarQube Cloud workflow for pushes to `devel` and eligible pull requests targeting those branches. 
+- SonarQube Cloud workflow for pushes to `devel` and eligible pull requests targeting `devel`.
 - Gitleaks scanning for secrets in the Git revisions included in pushes and pull requests on `devel`.
 - Trivy scanning for npm production and development dependencies on `devel`. The workflow fails on high or critical vulnerabilities.
 - Unit tests for authentication and request logging middleware, and end-to-end tests for authorization on the update endpoints.
 
 ### Changed
-- NestJS to 12.6.3 and Axios to 1.22.0, and refreshed development dependencies and transitive dependency overrides.
-- CI to run linting, formatting checks, builds, and tests on Node.js 20, 22, 24, and 26 for pushes and pull requests targeting `devel`. CI installs from the lockfile with npm lifecycle scripts disabled.
+- Updated npm packages used by the application and its development tools, including packages installed indirectly.
+- CI now runs linting, formatting checks, builds, and tests on Node.js 20, 22, 24, and 26 for pushes to `devel` and pull requests targeting `devel`. The Node.js and SonarQube workflows install dependencies from the lockfile with npm lifecycle scripts disabled.
 - Included end-to-end tests in the default Jest suite, switched JavaScript transformation to SWC, and moved coverage output to `reports/coverage`.
 - Extended linting and formatting checks to tests and configuration files, and configured ESLint to reject focused Jest tests.
 
